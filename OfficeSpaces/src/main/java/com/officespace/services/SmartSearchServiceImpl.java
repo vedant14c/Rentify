@@ -33,7 +33,9 @@ public class SmartSearchServiceImpl {
     }
 
     public List<Property> search(String query) {
-        SmartSearchRequest filters = extractFilters(query);
+        SmartSearchRequest filters = apiKey == null || apiKey.isBlank() || apiUrl == null || apiUrl.isBlank()
+                ? new SmartSearchRequest() : extractFilters(query);
+        filters.setQuery(query);
         return applyFilters(filters);
     }
 
@@ -63,21 +65,15 @@ public class SmartSearchServiceImpl {
             generationConfig.put("responseMimeType", "application/json");        
             requestBody.put("generationConfig", generationConfig);
 
-            System.out.println("========== REQUEST JSON ==========");
-            System.out.println(requestBody.toString(2));
-            System.out.println("==================================");
-            
-            
+
+
             HttpClient client = HttpClient.newHttpClient();
-            
-            System.out.println("================================");
-            System.out.println("API URL : " + apiUrl);
-            System.out.println("API KEY : " + apiKey);
-            System.out.println("================================");
-            
-            
+
+
+
+
             HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(apiUrl + "?key=" + apiKey))
+                .uri(URI.create(apiUrl)).header("x-goog-api-key", apiKey).timeout(java.time.Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(
                     requestBody.toString(), StandardCharsets.UTF_8))
@@ -87,17 +83,13 @@ public class SmartSearchServiceImpl {
             HttpResponse<String> response =
                     client.send(request, HttpResponse.BodyHandlers.ofString());
 
-            System.out.println("Status : " + response.statusCode());
-            System.out.println(response.body());
 
             if (response.statusCode() != 200) {
                 throw new RuntimeException(
                     "Gemini Error " + response.statusCode() + "\n" + response.body());
             }
-            
-            System.out.println("Status Code : " + response.statusCode());
-            System.out.println("Response Body:");
-            System.out.println(response.body());
+
+
 
             JSONObject responseJson = new JSONObject(response.body());
             String text = responseJson
@@ -150,14 +142,13 @@ public class SmartSearchServiceImpl {
             if (filters.getListingType() != null) {
                 filters.setListingType(filters.getListingType().toLowerCase());
             }
-            
-            System.out.println("========== AI FILTERS ==========");
-            System.out.println("City         : " + filters.getCity());
-            System.out.println("PropertyType : " + filters.getPropertyType());
-            System.out.println("ListingType  : " + filters.getListingType());
-            System.out.println("MaxPrice     : " + filters.getMaxPrice());
-            System.out.println("MinArea      : " + filters.getMinArea());
-            System.out.println("================================");
+
+
+
+
+
+
+
             return filters;
             
         } catch (Exception e) {
@@ -192,7 +183,7 @@ public class SmartSearchServiceImpl {
                             p.getAddress() == null ? "" : p.getAddress(),
                             p.getCity() == null ? "" : p.getCity(),
                             p.getState() == null ? "" : p.getState()).toLowerCase();
-                    boolean textMatch = !hasStructuredFilters || filters.getQuery() == null
+                    boolean textMatch = filters.getQuery() == null
                             || filters.getQuery().isBlank()
                             || java.util.Arrays.stream(filters.getQuery().toLowerCase().split("\\s+"))
                                 .filter(token -> token.length() > 2)
@@ -213,9 +204,7 @@ public class SmartSearchServiceImpl {
                             (filters.getMinArea() == null ||
                                     (p.getAreaSqft() != null && p.getAreaSqft() >= filters.getMinArea()))
                             &&
-                            (!hasStructuredFilters || textMatch);
-
-        	        System.out.println("MATCH = " + match);
+                            (hasStructuredFilters || textMatch);
 
         	        return match;
         	    })

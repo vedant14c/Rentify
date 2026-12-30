@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
  * existing listings.
  */
 @Component
+@org.springframework.context.annotation.Profile("!demo")
 public class CoworkingDataFixer implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(CoworkingDataFixer.class);

@@ -39,16 +39,34 @@ public class PropertyServiceImpl {
 	}
 
 	public List<Property> getAllProperties() {
-		return propertyDao.findAll();
+		return current() instanceof User u && u.getRole() == Role.ADMIN
+                ? propertyDao.findAll() : getApprovedProperties();
 	}
 
 	public Property getPropertyById(int id) {
-		return propertyDao.findById(id).orElse(null);
+		Property p = propertyDao.findById(id).orElse(null);
+        return p != null && (Boolean.TRUE.equals(p.getIsApproved()) || manages(p)) ? p : null;
+    }
+
+    private Object current() {
+        Authentication a = SecurityContextHolder.getContext().getAuthentication();
+        return a == null ? null : a.getPrincipal();
+    }
+
+    private boolean manages(Property p) {
+        return current() instanceof User u && (u.getRole() == Role.ADMIN ||
+            (u.getRole() == Role.OWNER && u.getId().equals(p.getOwnerId())));
+    }
+
+    void requireManager(int id) {
+        if (!propertyDao.findById(id).map(this::manages).orElse(false))
+            throw new org.springframework.security.access.AccessDeniedException("Not your property");
 	}
 
 //owner
 	public Property addProperty(Property property) {
-		validateNewProperty(property);
+		property.setPropertyId(null);
+        validateNewProperty(property);
 		if (property.getBookingMode() == null) {
 			property.setBookingMode(isResidential(property) ? BookingMode.REQUEST : BookingMode.INSTANT);
 		}
@@ -170,7 +188,8 @@ public class PropertyServiceImpl {
 
 	public String deleteProperty(int id) {
 
-		propertyDao.deleteById(id);
+		requireManager(id);
+        propertyDao.deleteById(id);
 
 		return "Property deleted successfully";
 	}

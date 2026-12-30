@@ -1,0 +1,12 @@
+**
+!OfficeSpaces/
+!OfficeSpaces/pom.xml
+!OfficeSpaces/src/
+!OfficeSpaces/src/main/
+!OfficeSpaces/src/main/java/
+!OfficeSpaces/src/main/java/**/*.java
+!OfficeSpaces/src/main/resources/
+!OfficeSpaces/src/main/resources/application*.properties
+!OfficeSpaces/src/test/
+!OfficeSpaces/src/test/java/
+!OfficeSpaces/src/test/java/**/*.java

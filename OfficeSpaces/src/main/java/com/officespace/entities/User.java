@@ -22,6 +22,7 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "users")
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties(value={"password","resetToken","resetTokenExpiry","fcmToken"}, allowSetters=true)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

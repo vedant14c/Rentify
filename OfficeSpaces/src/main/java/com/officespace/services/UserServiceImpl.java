@@ -31,7 +31,14 @@ public class UserServiceImpl {
 	@Autowired
 	private EmailServiceImpl emailService;
 
-	public String register(User user) {
+	@org.springframework.beans.factory.annotation.Value("${FRONTEND_URL:http://localhost:5173}")
+    private String frontendUrl;
+
+    public String register(User user) {
+        user.setId(null);
+        user.setResetToken(null);
+        user.setResetTokenExpiry(null);
+        user.setFcmToken(null);
 		if (userDao.findByEmail(user.getEmail()) != null)
 			return "User already exists";
 
@@ -74,35 +81,23 @@ public class UserServiceImpl {
 	
 	public String forgotPassword(ForgotPasswordRequestDTO request) {
 
-	    System.out.println("========== FORGOT PASSWORD ==========");
-	    System.out.println("Email Received = " + request.getEmail());
 
 	    User user = userDao.findByEmail(request.getEmail());
 
-	    System.out.println("User Found = " + user);
+	    if (user == null || user.getEmail().endsWith("@spacehub.invalid")) {
 
-	    if (user == null) {
-	        System.out.println("No user found.");
 	        return "If the email exists, a reset link has been sent.";
 	    }
 
 	    String token = UUID.randomUUID().toString();
-
-	    System.out.println("Generated Token = " + token);
 
 	    user.setResetToken(token);
 	    user.setResetTokenExpiry(LocalDateTime.now().plusMinutes(15));
 
 	    userDao.save(user);
 
-	    System.out.println("Token saved in database.");
-
 	    String link =
-	            "http://localhost:5173/reset-password?token=" + token;
-
-	    System.out.println("Reset Link = " + link);
-
-	    System.out.println("Sending email...");
+	            frontendUrl + "/reset-password?token=" + token;
 
 	    emailService.sendEmail(
 	            user.getEmail(),
@@ -110,14 +105,13 @@ public class UserServiceImpl {
 	            "Click the link below to reset your password:\n\n" + link
 	    );
 
-	    System.out.println("Email sent successfully.");
-	    System.out.println("====================================");
 
 	    return "If the email exists, a reset link has been sent.";
 	}
 	public String resetPassword(ResetPasswordRequestDTO request) {
 
-	    User user = userDao.findByResetToken(request.getToken());
+	    if (request.getToken() == null || request.getToken().isBlank()) return "Invalid reset token.";
+        User user = userDao.findByResetToken(request.getToken());
 
 	    if (user == null) {
 	        return "Invalid reset token.";

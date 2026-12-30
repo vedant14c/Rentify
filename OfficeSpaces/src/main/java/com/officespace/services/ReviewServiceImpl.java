@@ -32,24 +32,9 @@ public class ReviewServiceImpl {
 
 	@Transactional
 	public Review addReview(Review review) {
-		Integer reviewerId = review.getReviewerId();
-		try {
-			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-			if (authentication != null && authentication.isAuthenticated() && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {
-				User user = userDao.findByEmail(authentication.getName());
-				if (user != null) {
-					reviewerId = user.getId();
-				}
-			}
-		} catch (Exception e) {
-			logger.warn("Could not retrieve user from SecurityContext: {}", e.getMessage());
-		}
-
-		if (reviewerId == null) {
-			throw new IllegalArgumentException("Reviewer ID is required");
-		}
-
-		review.setReviewerId(reviewerId);
+		Integer reviewerId = actor().getId();
+        review.setReviewId(null);
+        review.setReviewerId(reviewerId);
 
 		logger.info("Executing addReview - Property ID: {}, Reviewer ID: {}", review.getPropertyId(), reviewerId);
 
@@ -120,27 +105,16 @@ public class ReviewServiceImpl {
 	public String deleteReview(int id) {
 		Review review = reviewDao.findById(id).orElse(null);
 		if (review == null) return "Review not found";
+        User user = actor();
+        if (user.getRole() != Role.ADMIN && !user.getId().equals(review.getReviewerId()))
+            throw new AccessDeniedException("You can only delete your own reviews");
+        reviewDao.deleteById(id);
+        return "Review deleted successfully";
+    }
 
-		try {
-			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-			if (authentication != null && authentication.isAuthenticated() && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {
-				User user = userDao.findByEmail(authentication.getName());
-				if (user != null) {
-					boolean isAdmin = user.getRole() == Role.ADMIN;
-					boolean isReviewer = review.getReviewerId().equals(user.getId());
-
-					if (!isAdmin && !isReviewer) {
-						throw new AccessDeniedException("You can only delete your own reviews");
-					}
-				}
-			}
-		} catch (AccessDeniedException e) {
-			throw e;
-		} catch (Exception e) {
-			logger.warn("Could not verify user authority on delete: {}", e.getMessage());
-		}
-
-		reviewDao.deleteById(id);
-		return "Review deleted successfully";
-	}
+    private User actor() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof User user) return user;
+        throw new AccessDeniedException("Please sign in");
+    }
 }

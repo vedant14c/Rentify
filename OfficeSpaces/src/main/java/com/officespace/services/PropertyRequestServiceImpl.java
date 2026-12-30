@@ -95,7 +95,8 @@ public class PropertyRequestServiceImpl {
 				.orElseGet(() -> propertyDao.findById(request.getPropertyId())
 						.orElseThrow(() -> new IllegalArgumentException("Property not found with ID: " + request.getPropertyId())));
 
-		boolean hourlyBooking = "HOUR".equalsIgnoreCase(property.getPriceUnit());
+		if (!Boolean.TRUE.equals(property.getIsApproved())) throw new IllegalArgumentException("Unavailable property");
+        boolean hourlyBooking = "HOUR".equalsIgnoreCase(property.getPriceUnit());
 		if (hourlyBooking) {
 			validationService.validateHourlyBooking(request, property);
 			if (validationService.hasHourlyOverlap(
@@ -155,11 +156,22 @@ public class PropertyRequestServiceImpl {
 		return type == null ? propertyRequestDao.findAll() : propertyRequestDao.findByRequestType(type);
 	}
 
-	public PropertyRequest getRequestById(int id) {
-		return propertyRequestDao.findById(id).orElse(null);
+	private void requireAccess(Integer renter, Integer property) {
+        User actor = authenticatedUserService.requireUser();
+        if (actor.getRole() == Role.ADMIN || actor.getId().equals(renter)) return;
+        if (property != null && actor.getRole() == Role.OWNER &&
+            propertyDao.findById(property).map(p -> actor.getId().equals(p.getOwnerId())).orElse(false)) return;
+        throw new org.springframework.security.access.AccessDeniedException("Not your booking");
+    }
+
+    public PropertyRequest getRequestById(int id) {
+        PropertyRequest request = propertyRequestDao.findById(id).orElse(null);
+        if (request != null) requireAccess(request.getUserId(), request.getPropertyId());
+        return request;
 	}
 
 	public List<PropertyRequest> getRequestsByUser(int userId, RequestType type) {
+        requireAccess(userId, null);
 		try {
 			List<PropertyRequest> requests = type == null ? propertyRequestDao.findByUserId(userId)
 					: propertyRequestDao.findByUserIdAndRequestType(userId, type);
@@ -172,6 +184,7 @@ public class PropertyRequestServiceImpl {
 	}
 
 	public List<PropertyRequest> getRequestsByProperty(int propertyId, RequestType type) {
+        requireAccess(null, propertyId);
 		return type == null ? propertyRequestDao.findByPropertyId(propertyId)
 				: propertyRequestDao.findByPropertyIdAndRequestType(propertyId, type);
 	}
@@ -182,7 +195,8 @@ public class PropertyRequestServiceImpl {
 			return null;
 		}
 
-		BookingStatus newStatus;
+		requireAccess(null, request.getPropertyId());
+        BookingStatus newStatus;
 		try {
 			newStatus = BookingStatus.valueOf(statusStr.toUpperCase());
 		} catch (Exception e) {
@@ -193,7 +207,10 @@ public class PropertyRequestServiceImpl {
 			}
 		}
 
-		request.setStatus(newStatus);
+		if (!java.util.Set.of(BookingStatus.APPROVED, BookingStatus.ACCEPTED, BookingStatus.REJECTED,
+                BookingStatus.DECLINED, BookingStatus.CANCELLED, BookingStatus.COMPLETED).contains(newStatus))
+            throw new IllegalArgumentException("Invalid owner status");
+        request.setStatus(newStatus);
 
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication != null) {
@@ -238,7 +255,8 @@ public class PropertyRequestServiceImpl {
 		}
 
 		Property property = propertyDao.findById(request.getPropertyId()).orElse(null);
-		if (!validationService.isCancellable(request, property)) {
+		requireAccess(request.getUserId(), request.getPropertyId());
+        if (!validationService.isCancellable(request, property)) {
 			throw new IllegalStateException("This booking cannot be cancelled because it has already started or expired.");
 		}
 

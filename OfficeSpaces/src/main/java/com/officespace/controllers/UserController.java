@@ -42,7 +42,9 @@ public class UserController {
     public PublicUserView getPublicProfile(@PathVariable int id) {
         User user = userDao.findById(id).orElse(null);
         if (user == null) return null;
-        return new PublicUserView(user.getId(), user.getName(), user.getPhone());
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean signedIn = auth != null && auth.getPrincipal() instanceof User;
+        return new PublicUserView(user.getId(), user.getName(), signedIn ? user.getPhone() : null);
     }
     @GetMapping("/me")
     public MyProfileView getMyProfile() {
@@ -145,13 +147,10 @@ public class UserController {
             @RequestParam String token,
             Authentication authentication) {
 
-    	System.out.println("🔥 FCM API HIT");
-        System.out.println("Token = " + token);
-        
-        System.out.println("========== UPDATE FCM ==========");
-        System.out.println("Authentication = " + authentication);
-        System.out.println("Email = " + (authentication != null ? authentication.getName() : "NULL"));
-        System.out.println("Token = " + token);
+
+
+
+
 
         if (authentication == null) {
             return ResponseEntity.badRequest().body("Authentication is NULL");

@@ -26,19 +26,31 @@ public class NotificationServiceImpl {
 		return notificationDao.save(notification);
 	}
 
-	public List<Notification> getNotificationsByUserId(int userId) {
+	@org.springframework.beans.factory.annotation.Autowired
+    private com.officespace.security.AuthenticatedUserService auth;
+
+    private void checkUser(Integer id) {
+        var actor = auth.requireUser();
+        if (actor.getRole() != com.officespace.entities.Role.ADMIN && !actor.getId().equals(id))
+            throw new org.springframework.security.access.AccessDeniedException("Not your notification");
+    }
+
+    public List<Notification> getNotificationsByUserId(int userId) {
+        checkUser(userId);
 
 		return notificationDao.findByUserId(userId);
 	}
 
 	public Notification getNotificationById(int id) {
 
-		return notificationDao.findById(id).orElse(null);
+		Notification n = notificationDao.findById(id).orElse(null);
+        if (n != null) checkUser(n.getUserId());
+        return n;
 	}
 
 	public Notification markAsRead(int id) {
 
-		Notification notification = notificationDao.findById(id).orElse(null);
+		Notification notification = getNotificationById(id);
 
 		if (notification != null) {
 

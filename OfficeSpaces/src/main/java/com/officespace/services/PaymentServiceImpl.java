@@ -40,6 +40,11 @@ public class PaymentServiceImpl {
     @Value("${razorpay.key.secret}")
     private String keySecret;
 
+    private void requireTestKeys() {
+        if (keyId == null || !keyId.startsWith("rzp_test_") || keySecret == null || keySecret.isBlank())
+            throw new IllegalStateException("Test payments are unavailable.");
+    }
+
     private final PaymentDao paymentDao;
     private final PropertyRequestDao propertyRequestDao;
     private final PropertyDao propertyDao;
@@ -71,6 +76,7 @@ public class PaymentServiceImpl {
     }
 
     public Map<String, Object> createOrder(int requestId, int userId) {
+        requireTestKeys();
         User authenticatedUser = authenticatedUserService.requireUser();
         if (authenticatedUser.getRole() == Role.OWNER) {
             throw new org.springframework.security.access.AccessDeniedException(
@@ -176,6 +182,7 @@ public class PaymentServiceImpl {
     }
 
     public Payment verifyPayment(VerifyPaymentRequest verifyRequest) {
+        requireTestKeys();
         Payment payment = paymentDao.findByRazorpayOrderId(verifyRequest.getRazorpayOrderId());
 
         if (payment == null) {
@@ -186,6 +193,7 @@ public class PaymentServiceImpl {
             PropertyRequest request = propertyRequestDao.findById(payment.getRequestId())
                 .orElseThrow(() -> new IllegalArgumentException("Booking request not found with ID: " + payment.getRequestId()));
 
+            if (!authenticatedUserService.requireUser().getId().equals(request.getUserId())) throw new org.springframework.security.access.AccessDeniedException("Not your booking");
             if ("PAID".equalsIgnoreCase(payment.getStatus())
                     || request.getStatus() == BookingStatus.CONFIRMED
                     || request.getStatus() == BookingStatus.confirmed) {

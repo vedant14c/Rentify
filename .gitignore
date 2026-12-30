@@ -38,3 +38,12 @@ OfficeSpaces_local_backup/
 # =========================
 .DS_Store
 Thumbs.db
+
+# Local sessions and service credentials
+Frontend/*.sql
+**/.env
+**/.env.*
+**/*firebase-adminsdk*.json
+**/serviceAccountKey.json
+**/*.p12
+**/*.pem

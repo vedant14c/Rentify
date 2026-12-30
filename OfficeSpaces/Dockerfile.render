@@ -1,0 +1,15 @@
+FROM maven:3.9.9-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY OfficeSpaces/pom.xml .
+COPY OfficeSpaces/src/main/java src/main/java
+COPY OfficeSpaces/src/main/resources/application*.properties src/main/resources/
+COPY OfficeSpaces/src/test/java src/test/java
+RUN mvn -B -Dtest=Demo*Test clean package
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /build/target/*.jar app.jar
+ENV SPRING_PROFILES_ACTIVE=demo
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=50","-XX:+UseSerialGC","-jar","app.jar"]
